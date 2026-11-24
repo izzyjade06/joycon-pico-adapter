@@ -73,10 +73,11 @@ def summary(slot, reps):
     t = [s16(r, 0x2E) for r in d]
     print(f"   s16 @0x2E (doc: temp, 25+raw/127 C): median {st.median(t)} -> {25 + st.median(t) / 127:.1f} C")
     print(f"   byte 0x2B as int8 (Bluepad32 temp C): median {st.median([struct.unpack_from('<b', r, 0x2B)[0] for r in d])}")
-    ts = [u16(r, 0x2A) for r in d]
+    ts = [struct.unpack_from("<I", r, 0x2A)[0] for r in d]
     if len(ts) > 2 and ms[-1] > ms[0]:
-        span = (ts[-1] - ts[0]) & 0xFFFF
-        print(f"   u16 @0x2A (IMU timestamp?): first {ts[0]} last {ts[-1]}, {span / (ms[-1] - ms[0]):.2f} per ms (wraps)")
+        rate = ((ts[-1] - ts[0]) & 0xFFFFFFFF) / (ms[-1] - ms[0])
+        scale = "16.4 raw per deg/s (SDL 34.8 rad/s case)" if abs(rate - 1000) < 100 else "14.3 raw per deg/s (SDL 40 rad/s case)"
+        print(f"   u32 @0x2A (IMU timestamp, SDL): {rate:.1f} ticks per ms -> gyro {scale}")
     for name, o in (("left stick", 0x0A), ("right stick", 0x0D)):
         xs = [stick(r, o)[0] for r in d]
         ys = [stick(r, o)[1] for r in d]

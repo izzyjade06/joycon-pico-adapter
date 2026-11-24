@@ -34,3 +34,10 @@ Sources compared:
 
 ## Joy-Con 2 extras with no Switch 1 slot
 C button (byte 5, 0x40), the mouse sensor, magnetometer, battery current, temperature. Plan: C → Capture on the right Joy-Con's report (option), the rest dropped.
+
+## Bench test 2026-11-24 (adapter firmware, simulated Joy-Cons, Steam with combining off)
+- Enumerates as 057E:200E: two HID game controllers + "USB Serial Device" (COM5); Bluetooth and USB run together on the two cores.
+- `sim l`: Steam Type 39 (left Joy-Con), stable. `sim r` after it: re-plug, Steam Type 40 + 39, stable for 30 s+ (no hid_read failures).
+- `sim off`: Steam removes both; it re-probes the grip and adds nothing (empty slots stay silent) - as designed.
+- Steam's player-light subcommand reaches core 0 (right 01, left 03).
+- SDL3 rumble 0xC000/0x4000: decoded 150 Hz 0.76 (low band) / 150 Hz 0.25 (high band) = SDL's own constants (0x74 / 0x3d = 150 Hz).

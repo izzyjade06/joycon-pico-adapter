@@ -45,6 +45,7 @@ typedef struct {
 
 static bt_side_t bt[2];
 static btstack_timer_source_t g_timer;
+static bool g_rumble_mirror = true;  // see merge_bands()
 
 // Switch 1 Joy-Cons: factory calibration read by Bluepad32 during setup, kept until the Joy-Con is ready.
 static struct {
@@ -437,7 +438,6 @@ static void console(char* line) {
 // SDL splits a Joy-Con pair's rumble like an Xbox pad: the strong (low band) motor goes to the left
 // Joy-Con, the weak (high band) one to the right. When both are connected, play the stronger of the two
 // halves in each band on both, so they vibrate together (console "mirror off" restores the split).
-static bool g_rumble_mirror = true;
 
 static void merge_bands(rumble_bands_t* mine, const rumble_bands_t* other) {
     if (other->hf_amp > mine->hf_amp) {

@@ -41,3 +41,12 @@ C button (byte 5, 0x40), the mouse sensor, magnetometer, battery current, temper
 - `sim off`: Steam removes both; it re-probes the grip and adds nothing (empty slots stay silent) - as designed.
 - Steam's player-light subcommand reaches core 0 (right 01, left 03).
 - SDL3 rumble 0xC000/0x4000: decoded 150 Hz 0.76 (low band) / 150 Hz 0.25 (high band) = SDL's own constants (0x74 / 0x3d = 150 Hz).
+
+## First real Joy-Con 2 session (2026-11-25)
+- Both arrived ~3.27 V (about 70-75%). Left + right connected at once; Steam Type 39 + 40; all buttons, both sticks (full range), left gyro (11k+ samples).
+- Sideways mapping in SDL: d-pad/face -> Y/B/X/A, SL/SR -> shoulders, L/ZL or R/ZR -> paddles, Minus/Plus -> Start, Capture (left) and Home -> Steam button. C not seen.
+- Right Joy-Con once missed init step 8 (0c/04 enable features) -> no IMU; adapter now re-sends enable-features when the IMU clock (u32 @0x2A) doesn't move. IMU clock: left ~3700 ticks/ms, right ~106 ticks/ms; both -> 14.3 raw per deg/s path.
+- Point 9 settled: SPI read with byte2 0x01 DOES reply (user cal at 0x1FC042 all FF on this unit).
+- Init step 12 (01/01) replies with byte1 0x04, which Bluepad32 filters -> "timeout" (harmless).
+- Pairing: Bluepad32 sent the host address MSB-first; fixed to little-endian + second address (lowest byte - 1), plus 03/07 (second address + reversed LTK, LTK = A1 xor B1 from the 15/04 reply) and 03/09. Joy-Con acks both.
+- OPEN: idle drops (reason 0x08) after 15 s .. 4 min, with or without the full pairing, on capture firmware too (not the adapter's USB side). After a drop a button press produces NO advertisement (logged all adverts from 30:89:EC). Next theory: link-layer encryption with the LTK (store in le_device_db, start encryption after pairing) - untested anywhere (joycon2android notes it as untested).

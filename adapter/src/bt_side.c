@@ -178,6 +178,15 @@ void uni_hid_parser_switch2_raw_notify_hook(uni_hid_device_t* d, uint8_t kind, c
     if (b->ms0 == 0) {
         b->ms0 = now ? now : 1;
         b->ts0 = ts;
+    } else if (!b->scale_known && now - b->ms0 >= 1500 && ts == b->ts0) {
+        // Motion clock not moving: the "enable features" setup step was missed (seen on a right Joy-Con 2,
+        // 2026-11-25: init steps 3 and 8 timed out, no IMU). Re-send it (SDL/Bluepad32 sequence) and measure again.
+        static const uint8_t features[4] = {0x27, 0x00, 0x00, 0x00};
+        uni_hid_parser_switch2_send_raw_command(d, 0x0c, 0x01, 0x02, features, 4);
+        uni_hid_parser_switch2_send_raw_command(d, 0x0c, 0x01, 0x04, features, 4);
+        printf("# %s motion clock not moving: re-sent enable-features\n", side_name(s));
+        b->ms0 = now;
+        b->ts0 = ts;
     } else if (!b->scale_known && now - b->ms0 >= 1500) {
         float rate = (float)(ts - b->ts0) / (float)(now - b->ms0);
         float per_dps = fabsf(rate - 1000.0f) < 100.0f ? 32767.0f / (34.8f * 57.29578f) : 32767.0f / (40.0f * 57.29578f);
@@ -385,6 +394,20 @@ static void console(char* line) {
             }
         }
         printf("# sim done\n");
+    } else if (!strcmp(c, "cmd") && argc >= 5) {
+        // cmd <l|r> <cmd> <byte2> <sub> [payload bytes...]  (all hex) - Joy-Con 2 only
+        int s = parse_side(argv[1]);
+        uni_hid_device_t* d = s >= 0 ? side_device(s) : NULL;
+        if (!d || !uni_hid_parser_switch2_is_device(d))
+            return;
+        uint8_t payload[8];
+        uint8_t n = 0;
+        for (int i = 5; i < argc && n < sizeof payload; i++)
+            payload[n++] = (uint8_t)strtoul(argv[i], NULL, 16);
+        uint8_t st = uni_hid_parser_switch2_send_raw_command(d, (uint8_t)strtoul(argv[2], NULL, 16),
+                                                             (uint8_t)strtoul(argv[3], NULL, 16),
+                                                             (uint8_t)strtoul(argv[4], NULL, 16), payload, n);
+        printf("# cmd sent, status %u\n", st);
     } else if (!strcmp(c, "bye") && argc >= 2) {
         int s = parse_side(argv[1]);
         uni_hid_device_t* d = s >= 0 ? side_device(s) : NULL;

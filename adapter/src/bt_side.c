@@ -398,6 +398,9 @@ static void console(char* line) {
             }
         }
         printf("# sim done\n");
+    } else if (!strcmp(c, "mirror") && argc >= 2) {
+        g_rumble_mirror = strcmp(argv[1], "off") != 0;
+        printf("# rumble mirror %s\n", g_rumble_mirror ? "on (both Joy-Cons play both motors)" : "off (SDL's split)");
     } else if (!strcmp(c, "cmd") && argc >= 5) {
         // cmd <l|r> <cmd> <byte2> <sub> [payload bytes...]  (all hex) - Joy-Con 2 only
         int s = parse_side(argv[1]);
@@ -431,16 +434,45 @@ static void console(char* line) {
     }
 }
 
+// SDL splits a Joy-Con pair's rumble like an Xbox pad: the strong (low band) motor goes to the left
+// Joy-Con, the weak (high band) one to the right. When both are connected, play the stronger of the two
+// halves in each band on both, so they vibrate together (console "mirror off" restores the split).
+static bool g_rumble_mirror = true;
+
+static void merge_bands(rumble_bands_t* mine, const rumble_bands_t* other) {
+    if (other->hf_amp > mine->hf_amp) {
+        mine->hf_amp = other->hf_amp;
+        mine->hf_hz = other->hf_hz;
+    }
+    if (other->lf_amp > mine->lf_amp) {
+        mine->lf_amp = other->lf_amp;
+        mine->lf_hz = other->lf_hz;
+    }
+}
+
 static void timer_cb(btstack_timer_source_t* ts) {
     uint32_t now = btstack_run_loop_get_time_ms();
+    side_t snap[2];
+    shared_lock();
+    snap[0] = g_shared.side[0];
+    snap[1] = g_shared.side[1];
+    shared_unlock();
+    bool both = snap[0].present && snap[1].present && g_rumble_mirror;
+    bool any_new = snap[0].rumble_seq != bt[0].rumble_seen || snap[1].rumble_seq != bt[1].rumble_seen;
     for (int s = 0; s < 2; s++) {
-        shared_lock();
-        side_t p = g_shared.side[s];
-        shared_unlock();
-        if (p.rumble_seq != bt[s].rumble_seen) {
+        side_t p = snap[s];
+        const side_t* o = &snap[1 - s];
+        if ((both && any_new) || p.rumble_seq != bt[s].rumble_seen) {
             bt[s].rumble_seen = p.rumble_seq;
             rumble_bands_t bands;
             rumble_decode_switch1(p.rumble, &bands);
+            if (both && now - o->rumble_ms <= RUMBLE_TIMEOUT_MS) {
+                rumble_bands_t other;
+                rumble_decode_switch1(o->rumble, &other);
+                merge_bands(&bands, &other);
+            }
+            if (both)
+                p.rumble_ms = o->rumble_ms > p.rumble_ms ? o->rumble_ms : p.rumble_ms;
             uint8_t frame[5];
             bool on = rumble_encode_switch2(&bands, frame);
             uni_hid_device_t* d = side_device(s);
@@ -452,7 +484,8 @@ static void timer_cb(btstack_timer_source_t* ts) {
                 printf("# rumble %s: %.0f Hz %.2f / %.0f Hz %.2f%s\n", side_name(s), bands.hf_hz, bands.hf_amp,
                        bands.lf_hz, bands.lf_amp, d ? "" : " (no Joy-Con)");
             bt[s].rumbling = on;
-        } else if (bt[s].rumbling && now - p.rumble_ms > RUMBLE_TIMEOUT_MS) {
+        } else if (bt[s].rumbling && now - p.rumble_ms > RUMBLE_TIMEOUT_MS &&
+                   (!both || now - o->rumble_ms > RUMBLE_TIMEOUT_MS)) {
             bt[s].rumbling = false;
             uni_hid_device_t* d = side_device(s);
             static const uint8_t neutral[4] = {0x00, 0x01, 0x40, 0x40};

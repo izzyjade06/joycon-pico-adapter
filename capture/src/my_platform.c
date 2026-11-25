@@ -25,6 +25,7 @@
 #include <uni.h>
 
 #include "parser/uni_hid_parser_switch2.h"
+#include <btstack.h>
 #include "sdkconfig.h"
 
 #ifndef CONFIG_BLUEPAD32_PLATFORM_CUSTOM
@@ -170,6 +171,21 @@ static void run_command(char* line) {
         uni_hid_parser_switch2_set_raw_rumble(d, frame);
         printf("# rumble hf=%03llx ha=%03llx lf=%03llx la=%03llx\n", (unsigned long long)hf, (unsigned long long)ha,
                (unsigned long long)lf, (unsigned long long)la);
+    } else if (!strcmp(c, "enc") && argc >= 3) {
+        // enc <slot> <0|1>: LE Start Encryption with the pairing key (1 = byte-reversed), rand = 0, ediv = 0.
+        uni_hid_device_t* d = slot_device(argv[1]);
+        if (!d)
+            return;
+        uint8_t ltk[16], key[16];
+        if (!uni_hid_parser_switch2_get_ltk(d, ltk)) {
+            printf("# no pairing key yet (pair with SYNC first)\n");
+            return;
+        }
+        bool rev = atoi(argv[2]) != 0;
+        for (int i = 0; i < 16; i++)
+            key[i] = rev ? ltk[15 - i] : ltk[i];
+        uint8_t st = hci_send_cmd(&hci_le_start_encryption, d->conn.handle, 0, 0, 0, key);
+        printf("# start encryption (%s key) sent, status %u\n", rev ? "reversed" : "as derived", st);
     } else if (!strcmp(c, "led") && argc >= 3) {
         uni_hid_device_t* d = slot_device(argv[1]);
         if (d)

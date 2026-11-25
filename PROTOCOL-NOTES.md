@@ -50,3 +50,9 @@ C button (byte 5, 0x40), the mouse sensor, magnetometer, battery current, temper
 - Init step 12 (01/01) replies with byte1 0x04, which Bluepad32 filters -> "timeout" (harmless).
 - Pairing: Bluepad32 sent the host address MSB-first; fixed to little-endian + second address (lowest byte - 1), plus 03/07 (second address + reversed LTK, LTK = A1 xor B1 from the 15/04 reply) and 03/09. Joy-Con acks both.
 - OPEN: idle drops (reason 0x08) after 15 s .. 4 min, with or without the full pairing, on capture firmware too (not the adapter's USB side). After a drop a button press produces NO advertisement (logged all adverts from 30:89:EC). Next theory: link-layer encryption with the LTK (store in le_device_db, start encryption after pairing) - untested anywhere (joycon2android notes it as untested).
+
+## SOLVED 2026-11-25: idle drops and button-press reconnect
+- Cause: the link was never encrypted. With LE Start Encryption (rand 0, ediv 0, LTK = A1 xor B1 in the byte order derived, i.e. ltk[i] = A1[i] ^ B1[i] with A1 = sw2_ltk1[1..16], B1 = 15/04 reply bytes 9..24) the Joy-Con 2 accepts ("Connection encrypted: 1") and stayed up 8+ min idle (before: drops after 15 s - 4 min).
+- Button-press wake works once the full pairing (LE address + 03/07 + 03/09) is stored: "wake advertisement for us" -> reconnect without SYNC.
+- Keys are saved in BTstack TLV (tags 'JC2'0..7: address + LTK) and used on reconnect; the start-encryption command is retried from the 5 ms keep-alive tick (first attempt at READY returns 0x0C, busy).
+- Joy-Cons paired before this fix (the left one) need ONE SYNC press to re-pair.

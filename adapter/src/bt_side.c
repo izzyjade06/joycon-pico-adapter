@@ -40,6 +40,7 @@ typedef struct {
     bool rumbling;
     uint16_t last_mv;
     bool simulated;
+    uint8_t imu_resends;
 } bt_side_t;
 
 static bt_side_t bt[2];
@@ -178,13 +179,16 @@ void uni_hid_parser_switch2_raw_notify_hook(uni_hid_device_t* d, uint8_t kind, c
     if (b->ms0 == 0) {
         b->ms0 = now ? now : 1;
         b->ts0 = ts;
-    } else if (!b->scale_known && now - b->ms0 >= 1500 && ts == b->ts0) {
-        // Motion clock not moving: the "enable features" setup step was missed (seen on a right Joy-Con 2,
-        // 2026-11-25: init steps 3 and 8 timed out, no IMU). Re-send it (SDL/Bluepad32 sequence) and measure again.
+    } else if (!b->scale_known && now - b->ms0 >= 1500 && r[0x30] == 0 && r[0x31] == 0 && r[0x32] == 0 &&
+               r[0x33] == 0 && r[0x34] == 0 && r[0x35] == 0 && b->imu_resends < 3) {
+        // Motion off (an accelerometer always shows gravity when it is on): the "enable features" setup step
+        // was missed (seen on a right Joy-Con 2, 2026-11-25: init step 8 timed out, no IMU). Re-send it.
+        // (The IMU clock is no test: the left Joy-Con 2's reads ~3700 ticks/ms and can sit still.)
         static const uint8_t features[4] = {0x27, 0x00, 0x00, 0x00};
         uni_hid_parser_switch2_send_raw_command(d, 0x0c, 0x01, 0x02, features, 4);
         uni_hid_parser_switch2_send_raw_command(d, 0x0c, 0x01, 0x04, features, 4);
-        printf("# %s motion clock not moving: re-sent enable-features\n", side_name(s));
+        b->imu_resends++;
+        printf("# %s motion off: re-sent enable-features (%u/3)\n", side_name(s), b->imu_resends);
         b->ms0 = now;
         b->ts0 = ts;
     } else if (!b->scale_known && now - b->ms0 >= 1500) {

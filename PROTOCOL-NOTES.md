@@ -56,3 +56,6 @@ C button (byte 5, 0x40), the mouse sensor, magnetometer, battery current, temper
 - Button-press wake works once the full pairing (LE address + 03/07 + 03/09) is stored: "wake advertisement for us" -> reconnect without SYNC.
 - Keys are saved in BTstack TLV (tags 'JC2'0..7: address + LTK) and used on reconnect; the start-encryption command is retried from the 5 ms keep-alive tick (first attempt at READY returns 0x0C, busy).
 - Joy-Cons paired before this fix (the left one) need ONE SYNC press to re-pair.
+
+## Confirmed in play (2026-11-26)
+- Nintendo Land in Cemu: motion controls correct (point 10 axis mapping verified), rumble good with both-motor mirroring.

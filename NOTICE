@@ -1,0 +1,17 @@
+Joy-Con Pico adapter
+Copyright 2026 izzyjade06
+
+This project's own code is licensed under the Apache License 2.0 (see LICENSE).
+
+The firmware links against third-party code under its own licenses:
+- Bluepad32 (https://github.com/ricardoquesada/bluepad32): Apache License 2.0.
+- BTstack (https://github.com/bluekitchen/btstack), shipped with the Raspberry Pi Pico SDK:
+  BlueKitchen's license, which permits use and redistribution for non-commercial purposes only.
+  The ready-built .uf2 files in adapter/ and capture/ contain BTstack and are therefore offered for
+  non-commercial use only. Raspberry Pi's licence for the Pico W/2 W gives additional rights for
+  BTstack use on those boards; see the Pico SDK's lib/btstack/LICENSE.
+- TinyUSB (https://github.com/hathach/tinyusb): MIT License.
+- Raspberry Pi Pico SDK (https://github.com/raspberrypi/pico-sdk): BSD 3-Clause License.
+
+Joy-Con and Nintendo Switch are trademarks of Nintendo. This project is not affiliated with or
+endorsed by Nintendo.
